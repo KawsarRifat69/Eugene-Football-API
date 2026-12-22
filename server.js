@@ -1,36 +1,71 @@
 
 const express = require("express");
 const cors = require("cors");
+const helmet = require("helmet");
+const morgan = require("morgan");
+const rateLimit = require("express-rate-limit");
 
 const app = express();
+
 const PORT = process.env.PORT || 3000;
+const VERSION = "2.0.0";
+const NAME = "Eugene Football API";
 
-app.use(cors());
-app.use(express.json());
+app.set("trust proxy", 1);
 
-// Home
+// Security
+app.use(helmet());
+
+app.use(cors({
+    origin: "*",
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allowedHeaders: ["Content-Type", "Authorization"]
+}));
+
+// Request Processing
+app.use(express.json({ limit: "1mb" }));
+app.use(morgan("combined"));
+
+// Rate Limiting
+const limiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 100,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: {
+        success: false,
+        error: "Too many requests. Please try again later."
+    }
+});
+
+app.use(limiter);
+
+// API Home
 app.get("/", (req, res) => {
     res.json({
-        name: "Eugene Football API",
+        success: true,
+        name: NAME,
+        version: VERSION,
         status: "online",
-        version: "1.1.0",
-        message: "Welcome to Eugene API"
+        documentation: "/docs",
+        health: "/health"
     });
 });
 
-// API Information
-app.get("/api", (req, res) => {
+// API Documentation
+app.get("/docs", (req, res) => {
     res.json({
-        name: "Eugene Football API",
-        description: "A personal API project",
-        version: "1.1.0",
-        status: "active",
+        name: NAME,
+        version: VERSION,
+        description: "Eugene API Foundation",
+        baseURL: process.env.API_BASE_URL || "https://eugene-football-api.onrender.com",
         endpoints: [
-            "/",
-            "/api",
-            "/health",
-            "/api/status",
-            "/api/version"
+            { method: "GET", path: "/", description: "API information" },
+            { method: "GET", path: "/docs", description: "API documentation" },
+            { method: "GET", path: "/health", description: "Health check" },
+            { method: "GET", path: "/api", description: "API information" },
+            { method: "GET", path: "/api/status", description: "Server status" },
+            { method: "GET", path: "/api/version", description: "API version" }
         ]
     });
 });
@@ -38,48 +73,72 @@ app.get("/api", (req, res) => {
 // Health Check
 app.get("/health", (req, res) => {
     res.json({
+        success: true,
         status: "healthy",
-        uptime: process.uptime()
+        uptime: Math.floor(process.uptime()),
+        timestamp: new Date().toISOString()
+    });
+});
+
+// API Information
+app.get("/api", (req, res) => {
+    res.json({
+        success: true,
+        name: NAME,
+        version: VERSION,
+        status: "active"
     });
 });
 
 // Server Status
 app.get("/api/status", (req, res) => {
     res.json({
+        success: true,
         status: "online",
         server: "running",
+        environment: process.env.NODE_ENV || "production",
         timestamp: new Date().toISOString()
     });
 });
 
-// API Version
+// Version
 app.get("/api/version", (req, res) => {
     res.json({
-        version: "1.1.0",
-        name: "Eugene Football API"
+        success: true,
+        name: NAME,
+        version: VERSION
     });
 });
 
 // 404 Handler
 app.use((req, res) => {
     res.status(404).json({
+        success: false,
         error: "Endpoint not found",
+        path: req.originalUrl,
         status: 404
     });
 });
 
 // Error Handler
 app.use((err, req, res, next) => {
-    console.error(err);
+    console.error("API Error:", err.message);
 
-    res.status(500).json({
-        error: "Internal Server Error",
-        status: 500
+    res.status(err.status || 500).json({
+        success: false,
+        error: err.status && err.status < 500
+            ? err.message
+            : "Internal Server Error",
+        status: err.status || 500
     });
 });
 
 // Start Server
 app.listen(PORT, "0.0.0.0", () => {
-    console.log("Eugene Football API v1.1.0");
-    console.log(`Server running on port ${PORT}`);
+    console.log("--------------------------------");
+    console.log(NAME);
+    console.log("Version:", VERSION);
+    console.log("Status: ONLINE");
+    console.log("Port:", PORT);
+    console.log("--------------------------------");
 });
