@@ -1,0 +1,246 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Eugene API - Admin Dashboard</title>
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            background: #0b1120;
+            color: #e5e7eb;
+            font-family: Arial, sans-serif;
+        }
+
+        .container {
+            max-width: 1150px;
+            margin: auto;
+            padding: 25px;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-bottom: 28px;
+        }
+
+        h1 { margin: 0; font-size: 25px; }
+        .muted { color: #94a3b8; font-size: 13px; }
+
+        .panel {
+            background: #151f32;
+            border: 1px solid #26344b;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .login {
+            max-width: 420px;
+            margin: 100px auto;
+        }
+
+        input {
+            width: 100%;
+            padding: 13px;
+            margin: 10px 0;
+            border: 1px solid #334155;
+            border-radius: 7px;
+            background: #0b1120;
+            color: white;
+        }
+
+        button {
+            border: 0;
+            border-radius: 7px;
+            padding: 11px 15px;
+            background: #2563eb;
+            color: white;
+            cursor: pointer;
+            margin: 4px;
+        }
+
+        button:hover { opacity: .85; }
+        button.danger { background: #dc2626; }
+        button.secondary { background: #475569; }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+        }
+
+        .stat {
+            background: #1e293b;
+            padding: 18px;
+            border-radius: 10px;
+            border: 1px solid #334155;
+        }
+
+        .stat strong {
+            display: block;
+            font-size: 25px;
+            margin-top: 10px;
+        }
+
+        h2 { font-size: 18px; }
+
+        .table-wrap { overflow-x: auto; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 500px;
+        }
+
+        th, td {
+            text-align: left;
+            padding: 12px;
+            border-bottom: 1px solid #334155;
+            font-size: 13px;
+        }
+
+        .status { color: #4ade80; }
+        .hidden { display: none !important; }
+        .message { margin-top: 12px; color: #fbbf24; }
+
+        @media (max-width: 750px) {
+            .grid { grid-template-columns: repeat(2, 1fr); }
+            .container { padding: 15px; }
+        }
+
+        @media (max-width: 400px) {
+            .grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="loginSection" class="panel login">
+        <h1>EUGENE ADMIN</h1>
+        <p class="muted">Sign in to manage your API</p>
+
+        <form id="loginForm">
+            <input
+                id="adminSecret"
+                type="password"
+                placeholder="Enter Admin Secret"
+                autocomplete="current-password"
+                required
+            >
+            <button type="submit">Secure Login</button>
+        </form>
+
+        <div id="loginMessage" class="message"></div>
+    </div>
+
+    <main id="dashboard" class="container hidden">
+
+        <div class="header">
+            <div>
+                <h1>EUGENE ADMIN</h1>
+                <p class="muted">Eugene Football API Management</p>
+            </div>
+            <div>
+                <span class="status">● Authenticated</span>
+                <button id="refreshBtn">Refresh</button>
+                <button id="logoutBtn" class="danger">Logout</button>
+            </div>
+        </div>
+
+        <div class="grid">
+            <div class="stat">
+                <span class="muted">Server</span>
+                <strong id="serverStatus">Checking...</strong>
+            </div>
+
+            <div class="stat">
+                <span class="muted">Database</span>
+                <strong id="databaseStatus">Checking...</strong>
+            </div>
+
+            <div class="stat">
+                <span class="muted">API Keys</span>
+                <strong id="keyCount">0</strong>
+            </div>
+
+            <div class="stat">
+                <span class="muted">Cache Hit Rate</span>
+                <strong id="hitRate">0%</strong>
+            </div>
+        </div>
+
+        <section class="panel">
+            <h2>API Key Management</h2>
+
+            <form id="createKeyForm">
+                <input
+                    id="keyName"
+                    type="text"
+                    placeholder="Developer name"
+                    maxlength="100"
+                    required
+                >
+                <button type="submit">Create API Key</button>
+            </form>
+
+            <div id="newKeyResult" class="message"></div>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Key Prefix</th>
+                            <th>Created</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="keysTable"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="panel">
+            <h2>Cache Management</h2>
+            <div class="grid">
+                <div class="stat">
+                    <span class="muted">Total Entries</span>
+                    <strong id="cacheEntries">0</strong>
+                </div>
+                <div class="stat">
+                    <span class="muted">Cache Hits</span>
+                    <strong id="cacheHits">0</strong>
+                </div>
+                <div class="stat">
+                    <span class="muted">Cache Misses</span>
+                    <strong id="cacheMisses">0</strong>
+                </div>
+                <div class="stat">
+                    <span class="muted">Evictions</span>
+                    <strong id="cacheEvictions">0</strong>
+                </div>
+            </div>
+
+            <button id="clearCacheBtn" class="danger">Clear Cache</button>
+            <p id="cacheMessage" class="message"></p>
+        </section>
+
+        <section class="panel">
+            <h2>System Information</h2>
+            <p>API: <span id="apiStatus">Checking...</span></p>
+            <p>Database: <span id="dbInfo">Checking...</span></p>
+            <p>Cache: <span id="cacheStatus">Checking...</span></p>
+        </section>
+
+    </main>
+
+    <script src="/admin.js" defer></script>
+</body>
+</html>
